@@ -3,7 +3,7 @@ const express = require('express');
 const { pool } = require('../db');
 const { exigerUtilisateur } = require('../auth');
 const valider = require('../validation');
-const { resume, historique, PERIODES } = require('../consommation');
+const { resume, historique, credit, PERIODES } = require('../consommation');
 
 const router = express.Router();
 router.use(exigerUtilisateur);
@@ -85,6 +85,61 @@ router.patch('/alertes/:id/lue', async (req, res) => {
     [id, menageId]
   );
   if (r.rowCount === 0) return res.status(404).json({ erreur: 'Alerte introuvable' });
+  return res.status(204).end();
+});
+
+// ---------- Crédit prépayé ----------
+router.get('/credit', async (req, res) => {
+  const menageId = menageDe(req, res);
+  if (!menageId) return;
+  const { rows } = await pool.query(
+    `SELECT id, type, date_heure, kwh, montant_cdf::float AS montant_cdf FROM recharge
+     WHERE menage_id = $1 ORDER BY date_heure DESC, id DESC LIMIT 10`,
+    [menageId]
+  );
+  res.json({ credit: await credit(menageId), recharges: rows });
+});
+
+router.post('/recharges', async (req, res) => {
+  const menageId = menageDe(req, res);
+  if (!menageId) return;
+  const type = req.body?.type;
+  if (type !== 'achat' && type !== 'releve') {
+    return res.status(400).json({ erreur: 'Type invalide (achat ou releve)' });
+  }
+  // Un relevé peut valoir 0 (compteur épuisé) ; un achat est strictement positif
+  const kwh = valider.nombre(req.body?.kwh, { min: type === 'achat' ? 0.01 : 0, max: 10000 });
+  if (kwh === null) return res.status(400).json({ erreur: 'Quantité invalide (0,01 à 10 000 kWh)' });
+  let montant = null;
+  if (req.body?.montant_cdf !== undefined && req.body?.montant_cdf !== null && req.body?.montant_cdf !== '') {
+    montant = valider.nombre(req.body.montant_cdf, { min: 0, max: 100000000 });
+    if (montant === null) return res.status(400).json({ erreur: 'Montant invalide' });
+  }
+  // Date facultative (saisie a posteriori) : ni dans le futur, ni plus d'un an en arrière
+  let dateHeure = new Date();
+  if (req.body?.date_heure) {
+    dateHeure = new Date(String(req.body.date_heure));
+    const ecart = Date.now() - dateHeure.getTime();
+    if (Number.isNaN(dateHeure.getTime()) || ecart < -300000 || ecart > 366 * 86400000) {
+      return res.status(400).json({ erreur: 'Date invalide' });
+    }
+  }
+  const { rows } = await pool.query(
+    `INSERT INTO recharge (menage_id, type, date_heure, kwh, montant_cdf) VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, type, date_heure, kwh, montant_cdf::float AS montant_cdf`,
+    [menageId, type, dateHeure, kwh, montant]
+  );
+  return res.status(201).json(rows[0]);
+});
+
+router.delete('/recharges/:id', async (req, res) => {
+  const menageId = menageDe(req, res);
+  if (!menageId) return;
+  const id = valider.entier(req.params.id);
+  if (id === null) return res.status(400).json({ erreur: 'Identifiant invalide' });
+  // Un usager ne peut supprimer que les recharges de son ménage
+  const r = await pool.query('DELETE FROM recharge WHERE id = $1 AND menage_id = $2', [id, menageId]);
+  if (r.rowCount === 0) return res.status(404).json({ erreur: 'Recharge introuvable' });
   return res.status(204).end();
 });
 

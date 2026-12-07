@@ -31,6 +31,7 @@
       <div>
         <h1>Ma consommation</h1>
         <p id="derniere-mesure" class="discret">Chargement…</p>
+        <p id="etat-boitier" class="etat" hidden></p>
       </div>
       <button id="btn-deconnexion" class="lien" type="button">Déconnexion</button>
     </header>
@@ -49,6 +50,37 @@
         <div class="tuile"><span class="etiquette">Énergie du jour</span><span id="val-energie" class="valeur">–</span></div>
         <div class="tuile accent"><span class="etiquette">Coût du jour</span><span id="val-cout" class="valeur">–</span></div>
       </div>
+      <div class="deux-cartes">
+        <section class="carte" aria-labelledby="titre-credit">
+          <h2 id="titre-credit">Crédit prépayé</h2>
+          <p id="credit-solde" class="grand">–</p>
+          <p id="credit-detail" class="discret"></p>
+          <details id="details-recharge">
+            <summary>Saisir un achat ou un relevé du compteur</summary>
+            <form id="form-recharge" novalidate>
+              <fieldset class="choix">
+                <legend>Type</legend>
+                <label class="case"><input type="radio" name="type-recharge" value="achat" checked> Achat de crédit</label>
+                <label class="case"><input type="radio" name="type-recharge" value="releve"> Relevé du solde affiché par le compteur</label>
+              </fieldset>
+              <label for="recharge-kwh">Quantité (kWh)</label>
+              <input id="recharge-kwh" type="number" min="0" max="10000" step="0.01" required inputmode="decimal">
+              <div id="zone-montant">
+                <label for="recharge-montant">Montant payé (CDF, facultatif)</label>
+                <input id="recharge-montant" type="number" min="0" step="1" inputmode="numeric">
+              </div>
+              <button type="submit">Enregistrer</button>
+            </form>
+            <ul id="liste-recharges" class="liste"></ul>
+          </details>
+        </section>
+        <section class="carte" aria-labelledby="titre-mois">
+          <h2 id="titre-mois">Ce mois-ci</h2>
+          <p id="mois-energie" class="grand">–</p>
+          <p id="mois-estimation" class="discret"></p>
+        </section>
+      </div>
+
       <h2>Aujourd'hui, heure par heure</h2>
       <div class="graphique"><canvas id="graph-jour" aria-label="Énergie consommée par heure aujourd'hui" role="img"></canvas></div>
     </section>

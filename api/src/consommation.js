@@ -54,6 +54,100 @@ async function energieDuJour(menageId) {
   return energieDepuis(menageId, await debutJournee(0));
 }
 
+// Un boîtier est « hors ligne » si sa dernière mesure date de plus de 30 minutes
+// (il envoie ses mesures par lots toutes les 15 minutes)
+const DELAI_HORS_LIGNE_MIN = 30;
+
+// Date de la première mesure du ménage à partir d'une date donnée
+async function premiereMesureDepuis(menageId, debut) {
+  const { rows } = await pool.query(
+    `SELECT MIN(m.horodatage) AS premiere FROM mesure m JOIN boitier b ON b.id = m.boitier_id
+     WHERE b.menage_id = $1 AND m.horodatage >= $2`,
+    [menageId, debut]
+  );
+  return rows[0].premiere;
+}
+
+// Nombre de jours écoulés depuis "debut" (ou depuis la première mesure si elle est plus récente)
+async function joursMesures(menageId, debut) {
+  const premiere = await premiereMesureDepuis(menageId, debut);
+  if (!premiere) return 0;
+  const depart = Math.max(new Date(debut).getTime(), new Date(premiere).getTime());
+  return (Date.now() - depart) / 86400000;
+}
+
+// Consommation du mois en cours et estimation de la facture en fin de mois
+async function factureMois(menageId, prix) {
+  const { rows } = await pool.query(
+    `SELECT date_trunc('month', NOW() AT TIME ZONE $1) AT TIME ZONE $1 AS debut,
+            EXTRACT(DAY FROM date_trunc('month', NOW() AT TIME ZONE $1) + INTERVAL '1 month' - INTERVAL '1 day')::int AS jours_mois`,
+    [FUSEAU]
+  );
+  const { debut, jours_mois: joursMois } = rows[0];
+  const energie = await energieDepuis(menageId, debut);
+  const jours = await joursMesures(menageId, debut);
+  // Pas d'estimation avant une journée complète de mesures
+  const estimation = jours >= 1 ? (energie / jours) * joursMois : null;
+  const arrondi = (x) => Math.round(x * 100) / 100;
+  return {
+    energie_kwh: arrondi(energie),
+    cout_cdf: prix === null ? null : Math.round(energie * prix),
+    estimation_kwh: estimation === null ? null : arrondi(estimation),
+    estimation_cdf: estimation === null || prix === null ? null : Math.round(estimation * prix),
+    jours_mesures: arrondi(jours),
+    jours_mois: joursMois
+  };
+}
+
+// Solde du crédit prépayé :
+//   solde = dernier relevé du compteur (ou 0) + achats faits après ce relevé - énergie consommée depuis
+async function credit(menageId) {
+  const releve = (await pool.query(
+    `SELECT date_heure, kwh FROM recharge WHERE menage_id = $1 AND type = 'releve'
+     ORDER BY date_heure DESC, id DESC LIMIT 1`,
+    [menageId]
+  )).rows[0];
+  let depuis, base, achats;
+  if (releve) {
+    depuis = releve.date_heure;
+    base = releve.kwh;
+    achats = (await pool.query(
+      `SELECT COALESCE(SUM(kwh), 0)::float AS total FROM recharge
+       WHERE menage_id = $1 AND type = 'achat' AND date_heure > $2`,
+      [menageId, depuis]
+    )).rows[0].total;
+  } else {
+    const r = (await pool.query(
+      `SELECT MIN(date_heure) AS depuis, COALESCE(SUM(kwh), 0)::float AS total FROM recharge
+       WHERE menage_id = $1 AND type = 'achat'`,
+      [menageId]
+    )).rows[0];
+    if (!r.depuis) return null; // aucune recharge saisie
+    depuis = r.depuis;
+    base = 0;
+    achats = r.total;
+  }
+  const consomme = await energieDepuis(menageId, depuis);
+  const solde = base + achats - consomme;
+
+  // Consommation moyenne par jour sur les 7 derniers jours
+  const debut7 = new Date(Date.now() - 7 * 86400000);
+  const jours7 = await joursMesures(menageId, debut7);
+  const moyenne = jours7 >= 0.5 ? (await energieDepuis(menageId, debut7)) / jours7 : null;
+  let joursRestants = null;
+  if (solde <= 0) joursRestants = 0;
+  else if (moyenne && moyenne > 0) joursRestants = solde / moyenne;
+
+  const arrondi = (x) => Math.round(x * 100) / 100;
+  return {
+    depuis,
+    solde_kwh: arrondi(solde),
+    consomme_kwh: arrondi(consomme),
+    moyenne_jour_kwh: moyenne === null ? null : arrondi(moyenne),
+    jours_restants: joursRestants === null ? null : Math.round(joursRestants * 10) / 10
+  };
+}
+
 // Résumé affiché sur le tableau de bord
 async function resume(menageId) {
   const derniere = await pool.query(
@@ -65,11 +159,15 @@ async function resume(menageId) {
   );
   const energie = await energieDuJour(menageId);
   const prix = await tarifActuel();
+  const m = derniere.rows[0] || null;
+  const ageMin = m ? (Date.now() - new Date(m.horodatage).getTime()) / 60000 : null;
   return {
-    derniere_mesure: derniere.rows[0] || null,
+    derniere_mesure: m,
+    boitier_en_ligne: ageMin !== null && ageMin <= DELAI_HORS_LIGNE_MIN,
     energie_jour_kwh: Math.round(energie * 1000) / 1000,
     tarif_kwh_cdf: prix,
-    cout_jour_cdf: prix === null ? null : Math.round(energie * prix)
+    cout_jour_cdf: prix === null ? null : Math.round(energie * prix),
+    mois: await factureMois(menageId, prix)
   };
 }
 
@@ -136,4 +234,4 @@ async function verifierSeuil(menageId) {
   return ins.rows[0].id;
 }
 
-module.exports = { resume, historique, verifierSeuil, PERIODES };
+module.exports = { resume, historique, verifierSeuil, credit, PERIODES };

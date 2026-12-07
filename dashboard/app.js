@@ -142,11 +142,15 @@ async function chargerTableau() {
     return;
   }
   try {
-    const [resume, histo, alertes] = await Promise.all([
+    const [resume, histo, alertes, credit] = await Promise.all([
       appel('/api/consommation/resume'),
       appel('/api/consommation/historique?periode=jour'),
-      appel('/api/alertes')
+      appel('/api/alertes'),
+      appel('/api/credit').catch(() => null) // le crédit ne bloque pas le reste du tableau de bord
     ]);
+    afficherEtatBoitier(resume);
+    afficherMois(resume.mois);
+    afficherCredit(credit);
     const m = resume.derniere_mesure;
     if (m) {
       const date = new Date(m.horodatage);
@@ -171,6 +175,119 @@ async function chargerTableau() {
     message(err.message, 'erreur');
   }
 }
+
+// État du boîtier : hors ligne si aucune mesure depuis plus de 30 minutes
+function afficherEtatBoitier(resume) {
+  const el = $('etat-boitier');
+  el.hidden = false;
+  if (resume.boitier_en_ligne) {
+    el.textContent = 'Boîtier en ligne';
+    el.className = 'etat en-ligne';
+  } else {
+    el.textContent = resume.derniere_mesure
+      ? `Boîtier hors ligne depuis ${duree((Date.now() - new Date(resume.derniere_mesure.horodatage).getTime()) / 60000)} (coupure de courant, Wi-Fi ou panne ?)`
+      : 'Aucun boîtier n\'a encore transmis de mesure.';
+    el.className = 'etat hors-ligne';
+  }
+}
+
+function duree(minutes) {
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ${Math.round(minutes % 60)} min`;
+  return `${Math.floor(minutes / 1440)} j`;
+}
+
+function afficherMois(mois) {
+  $('mois-energie').textContent = `${fmt(mois.energie_kwh, 2)} kWh${mois.cout_cdf === null ? '' : ` – ${fmt(mois.cout_cdf)} CDF`}`;
+  $('mois-estimation').textContent = mois.estimation_kwh === null
+    ? 'Estimation de fin de mois disponible après une journée de mesures.'
+    : `Estimation pour le mois (${mois.jours_mois} jours) : ${fmt(mois.estimation_kwh, 1)} kWh`
+      + (mois.estimation_cdf === null ? '' : `, soit environ ${fmt(mois.estimation_cdf)} CDF`);
+}
+
+function afficherCredit(donnees) {
+  const solde = $('credit-solde');
+  if (!donnees) {
+    solde.textContent = 'Indisponible';
+    $('credit-detail').textContent = 'Le suivi du crédit n\'a pas pu être chargé.';
+    return;
+  }
+  const { credit, recharges } = donnees;
+  if (!credit) {
+    solde.textContent = 'Non renseigné';
+    solde.className = 'grand';
+    $('credit-detail').textContent = 'Saisissez le solde affiché par votre compteur pour suivre votre crédit.';
+  } else {
+    solde.textContent = `${fmt(Math.max(credit.solde_kwh, 0), 1)} kWh restants`;
+    const bas = credit.jours_restants !== null && credit.jours_restants < 3;
+    solde.className = bas ? 'grand credit-bas' : 'grand';
+    let detail = credit.jours_restants === null
+      ? 'Durée restante calculée après quelques heures de mesures.'
+      : credit.jours_restants === 0
+        ? 'Crédit épuisé : pensez à recharger.'
+        : `Environ ${fmt(credit.jours_restants, 1)} jour(s) au rythme actuel (${fmt(credit.moyenne_jour_kwh, 2)} kWh/jour).`;
+    if (bas && credit.jours_restants > 0) detail += ' Pensez à recharger.';
+    $('credit-detail').textContent = detail;
+  }
+  const liste = $('liste-recharges');
+  liste.replaceChildren();
+  for (const r of recharges) {
+    const li = document.createElement('li');
+    const texte = document.createElement('span');
+    const date = new Date(r.date_heure).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+    texte.textContent = r.type === 'achat'
+      ? `${date} – achat de ${fmt(r.kwh, 1)} kWh${r.montant_cdf === null ? '' : ` (${fmt(r.montant_cdf)} CDF)`}`
+      : `${date} – relevé du compteur : ${fmt(r.kwh, 1)} kWh`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lien';
+    btn.textContent = 'Supprimer';
+    btn.addEventListener('click', () => supprimerRecharge(r.id));
+    li.append(texte, btn);
+    liste.append(li);
+  }
+}
+
+async function supprimerRecharge(id) {
+  if (!window.confirm('Supprimer cette saisie ?')) return;
+  try {
+    await appel(`/api/recharges/${id}`, { methode: 'DELETE' });
+    chargerTableau();
+  } catch (err) {
+    message(err.message, 'erreur');
+  }
+}
+
+const typeRecharge = () => document.querySelector('input[name="type-recharge"]:checked').value;
+document.querySelectorAll('input[name="type-recharge"]').forEach((r) => r.addEventListener('change', () => {
+  $('zone-montant').hidden = typeRecharge() !== 'achat';
+}));
+
+$('form-recharge').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const type = typeRecharge();
+  const kwh = Number($('recharge-kwh').value);
+  const min = type === 'achat' ? 0.01 : 0;
+  if ($('recharge-kwh').value === '' || !Number.isFinite(kwh) || kwh < min || kwh > 10000) {
+    return message('Saisissez une quantité entre 0,01 et 10 000 kWh.', 'erreur');
+  }
+  const montantSaisi = $('recharge-montant').value;
+  const corps = { type, kwh };
+  if (type === 'achat' && montantSaisi !== '') {
+    const montant = Number(montantSaisi);
+    if (!Number.isFinite(montant) || montant < 0) return message('Montant invalide.', 'erreur');
+    corps.montant_cdf = montant;
+  }
+  try {
+    await appel('/api/recharges', { methode: 'POST', corps });
+    $('form-recharge').reset();
+    $('zone-montant').hidden = false;
+    message(type === 'achat' ? 'Achat enregistré.' : 'Relevé enregistré.', 'ok');
+    chargerTableau();
+  } catch (err) {
+    message(err.message, 'erreur');
+  }
+});
 
 $('btn-alerte-lue').addEventListener('click', async () => {
   if (!alerteAffichee) return;

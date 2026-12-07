@@ -38,7 +38,7 @@ const mesure = (minutesAvant, e, extra = {}) => ({
 });
 
 before(async () => {
-  await pool.query('DROP TABLE IF EXISTS alerte, seuil, mesure, boitier, utilisateur, menage, tarif CASCADE');
+  await pool.query('DROP TABLE IF EXISTS recharge, alerte, seuil, mesure, boitier, utilisateur, menage, tarif CASCADE');
   await pool.query(fs.readFileSync(path.join(__dirname, '..', 'schema.sql'), 'utf8'));
   await pool.query(
     `INSERT INTO utilisateur (nom, email, mot_de_passe_hash, role) VALUES ('Admin', 'admin@test.cd', $1, 'admin')`,
@@ -195,4 +195,49 @@ test('T14 – Un usager ne voit ni ne modifie les alertes d\'un autre ménage', 
 test('T15 – Le texte saisi est stocké tel quel (l\'échappement se fait à l\'affichage)', async () => {
   const r = await api('/api/admin/menages', { jeton: jetonAdmin });
   assert.ok(r.json[0].adresse.includes('<script>'));
+});
+
+test('T16 – Crédit prépayé : achats, relevé du compteur et isolement des ménages', async () => {
+  const dans = (min) => new Date(Date.now() + min * 60000).toISOString();
+  let r = await api('/api/credit', { jeton: jetonUsager });
+  assert.equal(r.json.credit, null); // aucune recharge saisie
+  r = await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'don', kwh: 5 } });
+  assert.equal(r.statut, 400);
+  r = await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'achat', kwh: -5 } });
+  assert.equal(r.statut, 400);
+  r = await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'achat', kwh: 5, date_heure: dans(60) } });
+  assert.equal(r.statut, 400); // date dans le futur
+  // Achat de 50 kWh avant les mesures : 1,55 kWh consommés depuis (T11 + T13)
+  r = await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'achat', kwh: 50, montant_cdf: 10000, date_heure: dans(-10) } });
+  assert.equal(r.statut, 201);
+  const idAchat = r.json.id;
+  r = await api('/api/credit', { jeton: jetonUsager });
+  assert.equal(r.json.credit.consomme_kwh, 1.55);
+  assert.equal(r.json.credit.solde_kwh, 48.45);
+  // Relevé du compteur (30 kWh) puis nouvel achat de 20 kWh : solde = 30 + 20
+  await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'releve', kwh: 30, date_heure: dans(2) } });
+  await api('/api/recharges', { methode: 'POST', jeton: jetonUsager, corps: { type: 'achat', kwh: 20, date_heure: dans(4) } });
+  r = await api('/api/credit', { jeton: jetonUsager });
+  assert.equal(r.json.credit.solde_kwh, 50);
+  assert.equal(r.json.recharges.length, 3);
+  // Un autre ménage ne voit ni ne supprime ces recharges
+  r = await api('/api/credit', { jeton: jetonAutre });
+  assert.equal(r.json.recharges.length, 0);
+  r = await api(`/api/recharges/${idAchat}`, { methode: 'DELETE', jeton: jetonAutre });
+  assert.equal(r.statut, 404);
+  r = await api(`/api/recharges/${idAchat}`, { methode: 'DELETE', jeton: jetonUsager });
+  assert.equal(r.statut, 204);
+});
+
+test('T17 – Consommation du mois et état du boîtier', async () => {
+  let r = await api('/api/consommation/resume', { jeton: jetonUsager });
+  assert.equal(r.json.boitier_en_ligne, true);
+  assert.equal(r.json.mois.energie_kwh, 1.55);
+  assert.equal(r.json.mois.cout_cdf, 310); // 1,55 × 200
+  assert.equal(r.json.mois.estimation_kwh, null); // moins d'une journée de mesures
+  assert.ok(r.json.mois.jours_mois >= 28 && r.json.mois.jours_mois <= 31);
+  // Ménage sans boîtier : hors ligne, aucune estimation
+  r = await api('/api/consommation/resume', { jeton: jetonAutre });
+  assert.equal(r.json.boitier_en_ligne, false);
+  assert.equal(r.json.mois.energie_kwh, 0);
 });

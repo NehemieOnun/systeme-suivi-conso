@@ -59,3 +59,14 @@ CREATE TABLE IF NOT EXISTS tarif (
   prix_kwh_cdf NUMERIC(10, 2) NOT NULL CHECK (prix_kwh_cdf > 0),
   date_debut DATE NOT NULL
 );
+
+-- Crédit prépayé : achats de kWh (« cash power ») et relevés du solde affiché par le compteur SNEL
+CREATE TABLE IF NOT EXISTS recharge (
+  id SERIAL PRIMARY KEY,
+  menage_id INT NOT NULL REFERENCES menage(id) ON DELETE CASCADE,
+  type VARCHAR(10) NOT NULL CHECK (type IN ('achat', 'releve')),
+  date_heure TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  kwh REAL NOT NULL CHECK (kwh >= 0 AND kwh <= 10000),
+  montant_cdf NUMERIC(12, 2) CHECK (montant_cdf >= 0)
+);
+CREATE INDEX IF NOT EXISTS recharge_menage_date ON recharge (menage_id, date_heure);

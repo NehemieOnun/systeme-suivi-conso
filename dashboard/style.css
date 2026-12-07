@@ -128,7 +128,29 @@ button.lien { background: none; color: var(--accent); padding: 4px 0; min-height
 .navigation button { background: none; color: var(--discret); border-radius: 0; font-size: 0.85rem; }
 .navigation button.actif { color: var(--accent); }
 
+/* État du boîtier, crédit prépayé et mois en cours */
+.etat { font-size: 0.85rem; font-weight: 600; margin-top: 4px; }
+.etat::before { content: "● "; }
+.etat.en-ligne { color: var(--ok); }
+.etat.hors-ligne { color: var(--erreur); }
+
+.deux-cartes { display: grid; grid-template-columns: 1fr; gap: 0 12px; margin-top: 12px; align-items: start; }
+.deux-cartes .carte { margin-bottom: 12px; }
+.grand { font-size: 1.3rem; font-weight: 700; }
+.credit-bas { color: var(--erreur); }
+
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.9rem; padding: 6px 0; }
+#form-recharge { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+#zone-montant { display: flex; flex-direction: column; gap: 8px; }
+.choix { border: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.choix input { min-height: auto; }
+.choix legend { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+
+.liste { list-style: none; padding: 0; margin-top: 12px; font-size: 0.85rem; }
+.liste li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--bord); }
+
 @media (min-width: 720px) {
+  .deux-cartes { grid-template-columns: 1fr 1fr; }
   .tuiles { grid-template-columns: repeat(4, 1fr); }
   .navigation { position: static; margin-top: 24px; border: 1px solid var(--bord); border-radius: 10px; }
   .vue { padding-bottom: 24px; }
