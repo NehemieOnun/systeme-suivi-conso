@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enquête – consommation électrique des ménages</title>
+  <meta name="description" content="Outil de saisie des enquêtes de terrain, utilisable hors connexion">
+  <meta name="theme-color" content="#2a5d9f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="entete">
+    <h1>Enquête de terrain</h1>
+    <p class="discret">Consommation électrique des ménages – Lubumbashi</p>
+    <p id="etat-reseau" class="etat" role="status"></p>
+  </header>
+
+  <p id="msg" class="message" role="status"></p>
+
+  <!-- ===== Questionnaire ménage ===== -->
+  <main>
+  <section id="onglet-menage" class="onglet">
+    <form id="form-menage" novalidate>
+      <fieldset class="carte">
+        <legend>Identification (anonyme)</legend>
+        <label for="enqueteur">Enquêteur</label>
+        <input id="enqueteur" maxlength="60" autocomplete="name">
+        <label for="commune">Commune</label>
+        <select id="commune" required>
+          <option value="">— Choisir —</option>
+          <option>Lubumbashi</option><option>Kampemba</option><option>Kamalondo</option>
+          <option>Kenya</option><option>Katuba</option><option>Rwashi</option><option>Annexe</option>
+        </select>
+        <label for="quartier">Quartier ou avenue (facultatif)</label>
+        <input id="quartier" maxlength="80">
+        <label class="case"><input id="consentement" type="checkbox" required> Le répondant accepte de participer. Aucune donnée personnelle (nom, téléphone, numéro de compteur) n'est enregistrée.</label>
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>1. Mode de paiement de l'électricité</legend>
+        <label class="case"><input type="radio" name="q1" value="Prépaiement"> Compteur à prépaiement</label>
+        <label class="case"><input type="radio" name="q1" value="Forfait"> Forfait</label>
+        <label class="case"><input type="radio" name="q1" value="Non raccordé"> Non raccordé à la SNEL</label>
+        <label class="case"><input type="radio" name="q1" value="Autre"> Autre</label>
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>2. Dépense moyenne par mois pour l'électricité</legend>
+        <label for="q2">Montant (CDF)</label>
+        <input id="q2" type="number" min="0" max="100000000" step="100" inputmode="numeric">
+        <label class="case"><input id="q2-nsp" type="checkbox"> Ne sait pas</label>
+      </fieldset>
+
+      <fieldset class="carte" id="bloc-q3">
+        <legend>3. Achat des unités (plusieurs réponses possibles)</legend>
+        <label class="case"><input type="checkbox" name="q3" value="Agent"> Agent ou point de vente</label>
+        <label class="case"><input type="checkbox" name="q3" value="Mobile money"> Mobile money</label>
+        <label class="case"><input type="checkbox" name="q3" value="Banque"> Banque</label>
+        <label class="case"><input type="checkbox" name="q3" value="Autre"> Autre</label>
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>4. Connaît les appareils qui consomment le plus</legend>
+        <label class="case"><input type="radio" name="q4" value="Oui"> Oui</label>
+        <label class="case"><input type="radio" name="q4" value="En partie"> En partie</label>
+        <label class="case"><input type="radio" name="q4" value="Non"> Non</label>
+        <label for="q4-appareils">Appareils cités (facultatif)</label>
+        <input id="q4-appareils" maxlength="200" placeholder="fer à repasser, réchaud…">
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>5. Surpris par l'épuisement des unités</legend>
+        <label class="case"><input type="radio" name="q5" value="Jamais"> Jamais</label>
+        <label class="case"><input type="radio" name="q5" value="Rarement"> Rarement (quelques fois par an)</label>
+        <label class="case"><input type="radio" name="q5" value="Souvent"> Souvent (environ chaque mois)</label>
+        <label class="case"><input type="radio" name="q5" value="Très souvent"> Très souvent (chaque semaine)</label>
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>6. A déjà contesté une facture ou une consommation</legend>
+        <label class="case"><input type="radio" name="q6" value="Oui"> Oui</label>
+        <label class="case"><input type="radio" name="q6" value="Non"> Non</label>
+        <label for="q6-comment">Comment ? (facultatif)</label>
+        <input id="q6-comment" maxlength="200">
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>7. Smartphone et Internet à la maison</legend>
+        <label class="case"><input type="radio" name="q7" value="Smartphone et Wi-Fi"> Smartphone et Wi-Fi</label>
+        <label class="case"><input type="radio" name="q7" value="Smartphone et données mobiles"> Smartphone et données mobiles</label>
+        <label class="case"><input type="radio" name="q7" value="Smartphone sans Internet"> Smartphone sans Internet</label>
+        <label class="case"><input type="radio" name="q7" value="Pas de smartphone"> Pas de smartphone</label>
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>8. Intérêt pour un outil de suivi sur téléphone</legend>
+        <label class="case"><input type="radio" name="q8" value="Très intéressé"> Très intéressé</label>
+        <label class="case"><input type="radio" name="q8" value="Intéressé"> Intéressé</label>
+        <label class="case"><input type="radio" name="q8" value="Peu intéressé"> Peu intéressé</label>
+        <label class="case"><input type="radio" name="q8" value="Pas intéressé"> Pas intéressé</label>
+        <p class="sous-titre">Informations souhaitées</p>
+        <label class="case"><input type="checkbox" name="q8-infos" value="Consommation"> Consommation (kWh)</label>
+        <label class="case"><input type="checkbox" name="q8-infos" value="Coût"> Coût en CDF</label>
+        <label class="case"><input type="checkbox" name="q8-infos" value="Unités restantes"> Unités restantes</label>
+        <label class="case"><input type="checkbox" name="q8-infos" value="Alertes"> Alertes</label>
+        <label class="case"><input type="checkbox" name="q8-infos" value="Historique"> Historique</label>
+        <label for="q8-autre">Autre information (facultatif)</label>
+        <input id="q8-autre" maxlength="200">
+      </fieldset>
+
+      <fieldset class="carte">
+        <legend>Remarques de l'enquêteur</legend>
+        <textarea id="remarques" rows="3" maxlength="500"></textarea>
+      </fieldset>
+
+      <button type="submit" class="large">Enregistrer la fiche</button>
+    </form>
+  </section>
+
+  <!-- ===== Entretien SNEL ===== -->
+  <section id="onglet-snel" class="onglet" hidden>
+    <form id="form-snel" novalidate>
+      <fieldset class="carte">
+        <legend>Entretien avec un agent de la SNEL</legend>
+        <label for="s-fonction">Fonction de la personne interrogée</label>
+        <input id="s-fonction" maxlength="100" placeholder="ex. agent commercial">
+        <label class="case"><input id="s-consentement" type="checkbox" required> La personne accepte que ses réponses soient utilisées dans le mémoire.</label>
+      </fieldset>
+      <fieldset class="carte">
+        <label for="s1">1. Types de compteurs équipant les ménages de Lubumbashi</label>
+        <textarea id="s1" rows="3" maxlength="1000"></textarea>
+        <label for="s2">2. Tarif domestique en vigueur (CDF/kWh)</label>
+        <input id="s2" type="number" min="0" step="0.01" inputmode="decimal">
+        <label for="s2-detail">Précisions sur le tarif (tranches, taxes…)</label>
+        <textarea id="s2-detail" rows="2" maxlength="1000"></textarea>
+        <label for="s3">3. Informations affichées par le compteur à prépaiement</label>
+        <textarea id="s3" rows="3" maxlength="1000"></textarea>
+        <label for="s4">4. Plaintes les plus fréquentes des abonnés</label>
+        <textarea id="s4" rows="3" maxlength="1000"></textarea>
+        <label for="s5">5. Dispositif de mesure en aval du compteur : autorisé ? Conditions ?</label>
+        <textarea id="s5" rows="3" maxlength="1000"></textarea>
+      </fieldset>
+      <button type="submit" class="large">Enregistrer l'entretien</button>
+    </form>
+  </section>
+
+  <!-- ===== Synthèse ===== -->
+  <section id="onglet-synthese" class="onglet" hidden>
+    <div class="carte">
+      <h2>Synthèse (tableau 2.6.3)</h2>
+      <p id="nb-fiches" class="discret"></p>
+      <div class="defile">
+        <table id="table-synthese">
+          <thead><tr><th>Question</th><th>Réponse majoritaire</th><th>Proportion</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="carte">
+      <h2>Détail des réponses</h2>
+      <div id="detail"></div>
+    </div>
+  </section>
+
+  <!-- ===== Données ===== -->
+  <section id="onglet-donnees" class="onglet" hidden>
+    <div class="carte">
+      <h2>Exporter</h2>
+      <p class="discret">Les fiches restent sur ce téléphone. Exportez-les régulièrement pour ne pas les perdre.</p>
+      <button type="button" id="btn-csv">Fiches ménages (CSV pour Excel)</button>
+      <button type="button" id="btn-csv-snel">Entretiens SNEL (CSV)</button>
+      <button type="button" id="btn-json" class="secondaire">Sauvegarde complète (JSON)</button>
+    </div>
+    <div class="carte">
+      <h2>Importer</h2>
+      <p class="discret">Pour regrouper les fiches de plusieurs téléphones : importez leurs sauvegardes JSON. Les doublons sont ignorés.</p>
+      <input type="file" id="fichier-import" accept="application/json,.json">
+    </div>
+    <div class="carte">
+      <h2>Fiches enregistrées</h2>
+      <ul id="liste-fiches" class="liste"></ul>
+    </div>
+  </section>
+  </main>
+
+  <nav class="navigation" aria-label="Navigation principale">
+    <button type="button" data-onglet="menage" class="actif">Ménage</button>
+    <button type="button" data-onglet="snel">SNEL</button>
+    <button type="button" data-onglet="synthese">Synthèse</button>
+    <button type="button" data-onglet="donnees">Données</button>
+  </nav>
+</body>
+</html>

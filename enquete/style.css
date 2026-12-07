@@ -1,0 +1,46 @@
+/* Outil d'enquête : léger, lisible en plein soleil, conçu pour le téléphone */
+:root {
+  --fond: #f5f4f0; --carte: #fff; --texte: #1c2530; --discret: #5b6470; --bord: #d6d1c6;
+  --accent: #2a5d9f; --accent-clair: #e6eef8; --erreur: #b3261e; --ok: #1e6b3a;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--fond); color: var(--texte); line-height: 1.45; max-width: 720px; margin: 0 auto; padding: 16px 16px 96px; }
+[hidden] { display: none !important; }
+h1 { font-size: 1.35rem; }
+h2 { font-size: 1.05rem; margin-bottom: 4px; }
+h3 { font-size: 0.95rem; margin-bottom: 6px; }
+.discret { color: var(--discret); font-size: 0.9rem; }
+.entete { margin-bottom: 8px; }
+.etat { font-size: 0.85rem; font-weight: 600; margin-top: 4px; }
+.etat::before { content: "● "; }
+.etat.en-ligne { color: var(--ok); }
+.etat.hors-ligne { color: #8a5300; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+fieldset.carte { min-width: 0; }
+legend { font-weight: 700; font-size: 1rem; padding: 0 4px; }
+.sous-titre { font-weight: 600; font-size: 0.9rem; margin-top: 6px; }
+label { font-size: 0.9rem; font-weight: 600; }
+label.case { font-weight: 400; display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; font-size: 0.95rem; }
+label.case input { width: 22px; height: 22px; min-height: auto; flex-shrink: 0; margin-top: 1px; }
+input, select, textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 8px; background: #fff; min-height: 44px; width: 100%; }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 10px 16px; border: none; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+button.large { width: 100%; min-height: 52px; font-size: 1.05rem; }
+button.secondaire { background: var(--accent-clair); color: var(--accent); }
+button.lien { background: none; color: var(--accent); padding: 4px 0; min-height: auto; text-decoration: underline; }
+.message { min-height: 1.4em; font-size: 0.95rem; margin: 4px 0 8px; font-weight: 600; }
+.message.erreur { color: var(--erreur); }
+.message.ok { color: var(--ok); }
+.defile { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { border: 1px solid var(--bord); padding: 8px; text-align: left; vertical-align: top; }
+th { background: var(--accent-clair); }
+.detail { border-top: 1px solid var(--bord); padding: 10px 0; font-size: 0.88rem; }
+.detail:first-child { border-top: none; }
+.barre-ligne { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.barre { display: block; height: 8px; background: var(--accent); border-radius: 4px; min-width: 2px; }
+.liste { list-style: none; padding: 0; font-size: 0.88rem; }
+.liste li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--bord); }
+.navigation { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--carte); border-top: 1px solid var(--bord); }
+.navigation button { background: none; color: var(--discret); border-radius: 0; font-size: 0.85rem; padding: 10px 4px; }
+.navigation button.actif { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
