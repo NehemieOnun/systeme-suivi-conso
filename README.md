@@ -82,3 +82,14 @@ npm run simuler -- http://localhost:3000 BOITIER-001 <CLE_API> 48
 ```
 
 Envoie 48 h de mesures **simulées**. Ne jamais les présenter comme des mesures réelles.
+
+## Outil d'enquête de terrain (`enquete/`)
+
+Application web légère pour saisir les enquêtes auprès des ménages et l'entretien avec la SNEL (guides de la section 2.6 du mémoire).
+
+- Fonctionne hors connexion après une première ouverture (service worker) ; installable sur l'écran d'accueil du téléphone.
+- Les fiches restent sur le téléphone (aucun serveur, aucune donnée personnelle) ; export CSV pour Excel et sauvegarde JSON.
+- Import de sauvegardes JSON pour regrouper les fiches de plusieurs enquêteurs.
+- Onglet « Synthèse » : réponses majoritaires et proportions du tableau 2.6.3.
+
+Déploiement : projet Vercel dont le dossier racine est `enquete`.
